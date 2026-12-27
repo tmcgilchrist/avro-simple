@@ -9,7 +9,7 @@ license: "BSD-3-clause"
 homepage: "https://github.com/tmcgilchrist/avro-simple"
 bug-reports: "https://github.com/tmcgilchrist/avro-simple/issues"
 depends: [
-  "ocaml" {>= "5.0"}
+  "ocaml" {>= "4.14"}
   "dune" {>= "3.19" & >= "3.0"}
   "yojson" {>= "2.0.0"}
   "decompress" {>= "1.5.0"}
