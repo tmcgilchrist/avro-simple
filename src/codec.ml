@@ -71,6 +71,24 @@ let fixed ?(name = "fixed") size = {
   decode = (fun inp -> Input.read_fixed inp size);
 }
 
+(* The [count] items of an array block, [count] read from the input,
+   negative if the block's size follows. An item takes one byte at least,
+   unless every item takes none: the items are not allocated before they
+   are known to fit in the input. *)
+let read_block_items inp count decode =
+  let n = Int64.abs count in
+  (* [n] is negative for Int64.min_int *)
+  if n >= 0L && n <= Int64.of_int (Input.remaining inp) then
+    Array.init (Int64.to_int n) (fun _ -> decode inp)
+  else begin
+    let pos = Input.position inp in
+    let first = decode inp in
+    if Input.position inp > pos then raise Input.End_of_input;
+    if n < 0L || n > Int64.of_int Sys.max_array_length then
+      failwith (Printf.sprintf "Invalid block count: %Ld" count);
+    Array.init (Int64.to_int n) (fun i -> if i = 0 then first else decode inp)
+  end
+
 let array codec = {
   schema = Schema.Array codec.schema;
   encode = (fun arr out ->
@@ -91,12 +109,10 @@ let array codec = {
         List.rev acc
       else if count < 0L then
         let _size = Input.read_long inp in
-        let items = Array.init (Int64.to_int (Int64.neg count))
-          (fun _ -> codec.decode inp) in
+        let items = read_block_items inp count codec.decode in
         (read_blocks[@tailcall]) (items :: acc)
       else
-        let items = Array.init (Int64.to_int count)
-          (fun _ -> codec.decode inp) in
+        let items = read_block_items inp count codec.decode in
         (read_blocks[@tailcall]) (items :: acc)
     in
     let arrays = read_blocks [] in
@@ -123,6 +139,10 @@ let map codec = {
   decode = (fun inp ->
     let rec read_blocks acc =
       let count = Input.read_long inp in
+      (* An entry takes one byte at least, for its key *)
+      let n = Int64.abs count in
+      if n < 0L || n > Int64.of_int (Input.remaining inp) then
+        raise Input.End_of_input;
       if count = 0L then
         List.rev acc
       else if count < 0L then

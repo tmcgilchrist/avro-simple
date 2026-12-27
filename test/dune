@@ -19,6 +19,11 @@
  (modules test_complex_types))
 
 (test
+ (name test_block_counts)
+ (libraries avro-simple alcotest)
+ (modules test_block_counts))
+
+(test
  (name test_schema_validation)
  (libraries avro-simple alcotest)
  (modules test_schema_validation))

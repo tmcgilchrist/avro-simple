@@ -1,6 +1,31 @@
 (* TODO Many let rec functions in the library in general,
    should see how many we can replace with tail recursive
    versions. This will bite on large files. *)
+
+(* Whether every value of a type is encoded in no byte: null, a fixed of
+   size 0, and records of such fields. Any other value takes one byte at
+   least. *)
+let rec encoded_in_no_byte = function
+  | Resolution.Null | Resolution.Fixed (_, 0) -> true
+  | Resolution.Record { fields; _ } ->
+      List.for_all (fun (field : Resolution.read_field) ->
+        encoded_in_no_byte field.field_schema) fields
+  | Resolution.As_union (_, schema) -> encoded_in_no_byte schema
+  | _ -> false
+
+(* Check the count of an array or map block, negative if the block's size
+   follows, before anything is allocated for its items. An item takes one
+   byte at least, unless [items_in_no_byte ()]: a count beyond the bytes
+   left is then a truncated input. *)
+let check_block_count input count items_in_no_byte =
+  let n = Int64.abs count in
+  (* [n] is negative for Int64.min_int *)
+  if n < 0L || n > Int64.of_int (Input.remaining input) then begin
+    if not (items_in_no_byte ()) then raise Input.End_of_input;
+    if n < 0L || n > Int64.of_int Sys.max_array_length then
+      failwith (Printf.sprintf "Invalid block count: %Ld" count)
+  end
+
 let rec decode_value read_schema input =
   match read_schema with
   | Resolution.Null ->
@@ -49,6 +74,7 @@ let rec decode_value read_schema input =
   | Resolution.Array elem_schema ->
       let rec read_blocks acc =
         let count = Input.read_long input in
+        check_block_count input count (fun () -> encoded_in_no_byte elem_schema);
         if count = 0L then
           List.rev acc
         else if count < 0L then
@@ -65,6 +91,7 @@ let rec decode_value read_schema input =
   | Resolution.Map elem_schema ->
       let rec read_blocks acc =
         let count = Input.read_long input in
+        check_block_count input count (fun () -> false);
         if count = 0L then
           List.rev acc
         else if count < 0L then
