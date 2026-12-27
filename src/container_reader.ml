@@ -53,9 +53,13 @@ let read_header_from_source source =
   let rec read_map acc =
     let count = Input.read_long inp in
     if count = 0L then List.rev acc
-    else if count < 0L then
-      failwith "Negative map block count not supported"
     else
+      let count =
+        if count < 0L then begin
+          let _size = Input.read_long inp in
+          Int64.neg count
+        end else count
+      in
       let items = List.init (Int64.to_int count) (fun _ ->
         let key = Input.read_string inp in
         let value_bytes = Input.read_bytes inp in

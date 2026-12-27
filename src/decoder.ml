@@ -52,6 +52,7 @@ let rec decode_value read_schema input =
         if count = 0L then
           List.rev acc
         else if count < 0L then
+          let _size = Input.read_long input in
           let items = Array.init (Int64.to_int (Int64.neg count))
             (fun _ -> decode_value elem_schema input) in
           (read_blocks[@tailcall]) (items :: acc)
@@ -68,6 +69,7 @@ let rec decode_value read_schema input =
         if count = 0L then
           List.rev acc
         else if count < 0L then
+          let _size = Input.read_long input in
           let items = List.init (Int64.to_int (Int64.neg count))
             (fun _ ->
               let key = Input.read_string input in
