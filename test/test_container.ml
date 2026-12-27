@@ -141,6 +141,27 @@ let test_metadata () =
   Alcotest.(check (option string)) "version metadata"
     (Some "1.0") (List.assoc_opt "version" meta)
 
+(** Test a header whose metadata map is a block with a negative count *)
+let test_metadata_negative_block_count () =
+  let entries = Output.create () in
+  Output.write_string entries "avro.schema";
+  Output.write_bytes entries (Bytes.of_string "\"int\"");
+  Output.write_string entries "avro.codec";
+  Output.write_bytes entries (Bytes.of_string "null");
+  let entries = Output.contents entries in
+  let out = Output.create () in
+  Output.write_fixed out (Bytes.of_string "Obj\x01");
+  (* A block of -2 entries, followed by its size in bytes *)
+  Output.write_long out (-2L);
+  Output.write_long out (Int64.of_int (String.length entries));
+  Output.write_fixed out (Bytes.of_string entries);
+  Output.write_long out 0L;
+  Output.write_fixed out (Bytes.make 16 '\x00');
+  let reader = Container_reader.of_bytes (Output.to_bytes out) ~codec:Codec.int () in
+  let values = Container_reader.fold (fun acc v -> v :: acc) [] reader in
+  Alcotest.(check string) "codec" "null" (Container_reader.codec_name reader);
+  Alcotest.(check (list int)) "no values" [] values
+
 (** Test large dataset *)
 let test_large_dataset () =
   let n = 10000 in
@@ -175,6 +196,7 @@ let () =
     ];
     "metadata", [
       test_case "custom metadata" `Quick test_metadata;
+      test_case "negative block count" `Quick test_metadata_negative_block_count;
     ];
     "performance", [
       test_case "large dataset" `Quick test_large_dataset;
