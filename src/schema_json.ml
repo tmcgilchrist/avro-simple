@@ -123,7 +123,9 @@ let parse_record ctx json =
 
   ctx.namespace <- old_ns;
 
-  Schema.Record { name; fields; record_doc = doc; record_aliases = aliases }
+  let schema = Schema.Record { name; fields; record_doc = doc; record_aliases = aliases } in
+  Hashtbl.replace ctx.named_types full_name schema;
+  schema
 
 let parse_enum ctx json =
   let enum_namespace =
@@ -155,7 +157,9 @@ let parse_enum ctx json =
     with _ -> []
   in
 
-  Schema.Enum { enum_name; symbols; enum_doc; enum_default; enum_aliases }
+  let schema = Schema.Enum { enum_name; symbols; enum_doc; enum_default; enum_aliases } in
+  Hashtbl.replace ctx.named_types full_name schema;
+  schema
 
 let parse_fixed ctx json =
   let fixed_namespace =
@@ -187,7 +191,9 @@ let parse_fixed ctx json =
     with _ -> None
   in
 
-  Schema.Fixed { fixed_name; size; fixed_doc; fixed_aliases; fixed_logical }
+  let schema = Schema.Fixed { fixed_name; size; fixed_doc; fixed_aliases; fixed_logical } in
+  Hashtbl.replace ctx.named_types full_name schema;
+  schema
 
 let parse_array ctx json =
   let items_json = json |> member "items" in
