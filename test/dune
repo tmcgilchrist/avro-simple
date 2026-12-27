@@ -63,6 +63,11 @@
  (libraries avro-simple alcotest)
  (modules test_logical_types))
 
+(test
+ (name test_malformed_input)
+ (libraries avro-simple alcotest)
+ (modules test_malformed_input))
+
 (executable
  (name debug_codecs)
  (libraries avro-simple)

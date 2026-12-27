@@ -41,12 +41,14 @@ val unzigzag64 : int64 -> int64
 
 (** [read_long t] reads a variable-length encoded long (64-bit integer) from
     the input buffer. The value is zigzag-decoded.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the encoding takes more than 10 bytes. *)
 val read_long : t -> int64
 
 (** [read_int t] reads a variable-length encoded integer from the input buffer.
     The value is zigzag-decoded and converted to a native int.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the encoding takes more than 10 bytes. *)
 val read_int : t -> int
 
 (** [read_null t] reads a null value (which has no data representation). *)
@@ -70,13 +72,15 @@ val read_double : t -> float
 (** [read_bytes t] reads a variable-length byte sequence from the input buffer.
     The length is read first as a variable-length integer, followed by that
     many bytes of data.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the length is negative. *)
 val read_bytes : t -> bytes
 
 (** [read_string t] reads a variable-length UTF-8 string from the input buffer.
     The length is read first as a variable-length integer, followed by that
     many bytes of UTF-8 encoded data.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the length is negative. *)
 val read_string : t -> string
 
 (** [read_fixed t size] reads exactly [size] bytes from the input buffer.

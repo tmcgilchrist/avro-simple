@@ -1,3 +1,10 @@
+(* The index of an enum symbol or union branch, among [n] *)
+let read_index input n what =
+  let i = Input.read_long input in
+  if i < 0L || i >= Int64.of_int n then
+    failwith (Printf.sprintf "Invalid %s index: %Ld" what i);
+  Int64.to_int i
+
 (* TODO Many let rec functions in the library in general,
    should see how many we can replace with tail recursive
    versions. This will bite on large files. *)
@@ -114,13 +121,13 @@ let rec decode_value read_schema input =
       Value.Record with_defaults
 
   | Resolution.Enum { symbols; symbol_map; _ } ->
-      let writer_idx = Int64.to_int (Input.read_long input) in
+      let writer_idx = read_index input (Array.length symbol_map) "enum" in
       let reader_idx = symbol_map.(writer_idx) in
       let symbol = List.nth symbols reader_idx in
       Value.Enum (reader_idx, symbol)
 
   | Resolution.Union branches ->
-      let writer_branch = Int64.to_int (Input.read_long input) in
+      let writer_branch = read_index input (Array.length branches) "union" in
       let (reader_branch, resolved_schema) = branches.(writer_branch) in
       let value = decode_value resolved_schema input in
       Value.Union (reader_branch, value)
