@@ -418,6 +418,109 @@ let test_canonical_form () =
   let expected = "{\"name\":\"test\",\"type\":\"record\",\"fields\":[{\"name\":\"a\",\"type\":\"long\"},{\"name\":\"b\",\"type\":\"string\"}]}" in
   Alcotest.(check string) "canonical form" expected json_str
 
+(** Test references by name to types defined earlier in the schema *)
+let test_reference_nested_record () =
+  (* Two columns of the same type, the second referring to the first's
+     record by its full name, as BigQuery's schemas do *)
+  let json = {|
+    {
+      "type": "record",
+      "name": "Row",
+      "fields": [
+        {"name": "r1", "type": ["null", {
+          "type": "record",
+          "namespace": "google.sqlType",
+          "name": "RANGE_DATE",
+          "fields": [
+            {"name": "start", "type": ["null", "int"]},
+            {"name": "end", "type": ["null", "int"]}
+          ]
+        }]},
+        {"name": "r2", "type": ["null", "google.sqlType.RANGE_DATE"]}
+      ]
+    }
+  |} in
+  match Schema_json.of_string json with
+  | Ok (Schema.Record { fields = [ r1; r2 ]; _ } as schema) ->
+      Alcotest.(check bool) "same type" true (r1.field_type = r2.field_type);
+      begin match r2.field_type with
+      | Schema.Union [ Schema.Null; Schema.Record { name; _ } ] ->
+          Alcotest.(check string) "full name" "google.sqlType.RANGE_DATE"
+            (Type_name.full_name name)
+      | _ -> Alcotest.fail "Expected a union of null and a record"
+      end;
+      Alcotest.(check (result unit string)) "valid" (Ok ())
+        (Schema.validate_schema schema)
+  | Ok _ -> Alcotest.fail "Expected a record of two fields"
+  | Error msg -> Alcotest.fail msg
+
+let test_reference_decode () =
+  (* A row of the schema above: r1 = {start: 5, end: null},
+     r2 = {start: null, end: 7} *)
+  let json = {|
+    {
+      "type": "record",
+      "name": "Row",
+      "fields": [
+        {"name": "r1", "type": ["null", {
+          "type": "record",
+          "namespace": "google.sqlType",
+          "name": "RANGE_DATE",
+          "fields": [
+            {"name": "start", "type": ["null", "int"]},
+            {"name": "end", "type": ["null", "int"]}
+          ]
+        }]},
+        {"name": "r2", "type": ["null", "google.sqlType.RANGE_DATE"]}
+      ]
+    }
+  |} in
+  match Schema_json.of_string json with
+  | Ok schema ->
+      let bytes = Bytes.of_string "\x02\x02\x0a\x00\x02\x00\x02\x0e" in
+      begin match Decoder.decode_with_schemas schema schema bytes with
+      | Ok (Value.Record [
+          ("r1", Value.Union (1, Value.Record [
+             ("start", Value.Union (1, Value.Int 5)); ("end", Value.Union (0, Value.Null))]));
+          ("r2", Value.Union (1, Value.Record [
+             ("start", Value.Union (0, Value.Null)); ("end", Value.Union (1, Value.Int 7))]))
+        ]) -> ()
+      | Ok v -> Alcotest.fail (Printf.sprintf "Unexpected value %s" (Value.to_string v))
+      | Error e -> Alcotest.fail (Resolution.error_to_string e)
+      end
+  | Error msg -> Alcotest.fail msg
+
+let test_reference_simple_name () =
+  (* A name without a dot is in the enclosing namespace *)
+  let json = {|
+    {
+      "type": "record",
+      "namespace": "com.example",
+      "name": "Event",
+      "fields": [
+        {"name": "color", "type": {"type": "enum", "name": "Color", "symbols": ["RED", "GREEN"]}},
+        {"name": "previous_color", "type": "Color"},
+        {"name": "id", "type": {"type": "fixed", "name": "Id", "size": 16}},
+        {"name": "parent_id", "type": "com.example.Id"}
+      ]
+    }
+  |} in
+  match Schema_json.of_string json with
+  | Ok (Schema.Record { fields = [ color; previous_color; id; parent_id ]; _ }) ->
+      Alcotest.(check bool) "same enum" true
+        (color.field_type = previous_color.field_type);
+      Alcotest.(check bool) "same fixed" true (id.field_type = parent_id.field_type);
+      begin match previous_color.field_type, parent_id.field_type with
+      | Schema.Enum { enum_name; _ }, Schema.Fixed { fixed_name; _ } ->
+          Alcotest.(check string) "enum name" "com.example.Color"
+            (Type_name.full_name enum_name);
+          Alcotest.(check string) "fixed name" "com.example.Id"
+            (Type_name.full_name fixed_name)
+      | _ -> Alcotest.fail "Expected an enum and a fixed"
+      end
+  | Ok _ -> Alcotest.fail "Expected a record of four fields"
+  | Error msg -> Alcotest.fail msg
+
 let () =
   let open Alcotest in
   run "Schema JSON" [
@@ -455,6 +558,11 @@ let () =
     ];
     "nested", [
       test_case "complex nested" `Quick test_nested_complex;
+    ];
+    "references", [
+      test_case "nested record" `Quick test_reference_nested_record;
+      test_case "decode" `Quick test_reference_decode;
+      test_case "simple name" `Quick test_reference_simple_name;
     ];
     "roundtrip", [
       test_case "simple roundtrip" `Quick test_roundtrip_simple;
