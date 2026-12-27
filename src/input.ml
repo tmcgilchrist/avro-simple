@@ -32,6 +32,9 @@ let read_long t =
     let acc' = Int64.(logor acc (shift_left (of_int (byte land 0x7f)) shift)) in
     if byte land 0x80 = 0 then
       unzigzag64 acc'
+    else if shift >= 63 then
+      (* A long takes 10 bytes at most *)
+      failwith "Invalid long encoding: more than 10 bytes"
     else
       (loop[@tailcall]) acc' (shift + 7)
   in

@@ -47,6 +47,17 @@ let decode_union data () =
 let decode_codec_union data () =
   Codec.decode_from_string (Codec.union [Codec.long; Codec.long]) data
 
+(** Longs: 10 bytes at most. 11 bytes: 10 with the continuation bit,
+    then 00 *)
+let long_11_bytes = String.make 10 '\x80' ^ "\x00"
+
+let test_long_extremes () =
+  List.iter (fun n ->
+    let data = Codec.encode_to_string Codec.long n in
+    Alcotest.(check int) "10 bytes" 10 (String.length data);
+    Alcotest.(check int64) "roundtrip" n (Codec.decode_from_string Codec.long data)
+  ) [Int64.max_int; Int64.min_int]
+
 let () =
   let open Alcotest in
   run "Malformed Input" [
@@ -64,5 +75,12 @@ let () =
       test_case "union index -1" `Quick (check_fails (decode_union "\x01\x02"));
       test_case "codec union index 2" `Quick (check_fails (decode_codec_union "\x04\x02"));
       test_case "codec union index -1" `Quick (check_fails (decode_codec_union "\x01\x02"));
+    ];
+    "longs", [
+      test_case "long of 11 bytes" `Quick
+        (check_fails (fun () -> Codec.decode_from_string Codec.long long_11_bytes));
+      test_case "int of 11 bytes" `Quick
+        (check_fails (fun () -> Codec.decode_from_string Codec.int long_11_bytes));
+      test_case "extremes" `Quick test_long_extremes;
     ];
   ]

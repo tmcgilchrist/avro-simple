@@ -41,12 +41,14 @@ val unzigzag64 : int64 -> int64
 
 (** [read_long t] reads a variable-length encoded long (64-bit integer) from
     the input buffer. The value is zigzag-decoded.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the encoding takes more than 10 bytes. *)
 val read_long : t -> int64
 
 (** [read_int t] reads a variable-length encoded integer from the input buffer.
     The value is zigzag-decoded and converted to a native int.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the encoding takes more than 10 bytes. *)
 val read_int : t -> int
 
 (** [read_null t] reads a null value (which has no data representation). *)
