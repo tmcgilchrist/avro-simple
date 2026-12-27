@@ -68,16 +68,21 @@ let read_double t =
   t.pos <- t.pos + 8;
   Int64.float_of_bits !bits
 
+(* The length of bytes or of a string, checked before any allocation *)
+let read_length t =
+  let len = read_long t in
+  if len < 0L then failwith (Printf.sprintf "Negative length: %Ld" len);
+  if len > Int64.of_int (Bytes.length t.data - t.pos) then raise End_of_input;
+  Int64.to_int len
+
 let read_bytes t =
-  let len = read_int t in
-  if t.pos + len > Bytes.length t.data then raise End_of_input;
+  let len = read_length t in
   let result = Bytes.sub t.data t.pos len in
   t.pos <- t.pos + len;
   result
 
 let read_string t =
-  let len = read_int t in
-  if t.pos + len > Bytes.length t.data then raise End_of_input;
+  let len = read_length t in
   let result = Bytes.sub_string t.data t.pos len in
   t.pos <- t.pos + len;
   result

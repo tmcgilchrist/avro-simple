@@ -70,13 +70,15 @@ val read_double : t -> float
 (** [read_bytes t] reads a variable-length byte sequence from the input buffer.
     The length is read first as a variable-length integer, followed by that
     many bytes of data.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the length is negative. *)
 val read_bytes : t -> bytes
 
 (** [read_string t] reads a variable-length UTF-8 string from the input buffer.
     The length is read first as a variable-length integer, followed by that
     many bytes of UTF-8 encoded data.
-    @raise End_of_input if there is not enough data in the buffer. *)
+    @raise End_of_input if there is not enough data in the buffer.
+    @raise Failure if the length is negative. *)
 val read_string : t -> string
 
 (** [read_fixed t size] reads exactly [size] bytes from the input buffer.
