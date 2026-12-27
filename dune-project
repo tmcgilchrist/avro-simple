@@ -12,7 +12,7 @@
  (synopsis "Pure OCaml implementation of Apache Avro")
  (description "A fast, feature-rich, pure OCaml implementation of Apache Avro with codec-based design, schema evolution support, and container file format.")
  (depends
-  (ocaml (>= 5.0))
+  (ocaml (>= 4.14))
   (dune (>= 3.0))
   (yojson (>= 2.0.0))
   (decompress (>= 1.5.0))

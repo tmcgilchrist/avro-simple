@@ -4,7 +4,7 @@ type source =
 
 type 'a t = {
   source: source;
-  codec: 'a Codec.t; [@warning "-69"]
+  codec: 'a Codec.t;
   writer_schema: Schema.t;
   compression: string;
   decompress: bytes -> bytes;
@@ -12,6 +12,7 @@ type 'a t = {
   metadata_map: (string * string) list;
   decoder: Input.t -> 'a;
 }
+[@@warning "-69"]
 
 let read_exact_from_source source n =
   match source with
