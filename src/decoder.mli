@@ -76,6 +76,7 @@ val decode_value : Resolution.read_schema -> Input.t -> Value.t
     @return The decoded value
 
     @raise Failure if a [Named_type] appears (these should be resolved before decoding)
+    @raise Failure if an enum or union index is out of range
     @raise various Input exceptions if the binary data is malformed
 *)
 

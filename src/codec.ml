@@ -154,7 +154,10 @@ let union codecs = {
     (List.nth codecs branch).encode value out
   );
   decode = (fun inp ->
-    let branch = Int64.to_int (Input.read_long inp) in
+    let branch = Input.read_long inp in
+    if branch < 0L || branch >= Int64.of_int (List.length codecs) then
+      failwith (Printf.sprintf "Invalid union index: %Ld" branch);
+    let branch = Int64.to_int branch in
     let value = (List.nth codecs branch).decode inp in
     (branch, value)
   );

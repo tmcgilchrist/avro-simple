@@ -30,6 +30,23 @@ let huge_length =
 let huge_bytes () = Codec.decode_from_string Codec.bytes huge_length
 let huge_string () = Codec.decode_from_string Codec.string huge_length
 
+(** Indexes of enum symbols and union branches: \x04 is the index 2,
+    \x01 the index -1 *)
+let enum = Schema.Enum {
+  enum_name = Type_name.simple "Color";
+  symbols = ["RED"; "GREEN"];
+  enum_doc = None;
+  enum_default = None;
+  enum_aliases = [];
+}
+let decode_enum data () =
+  Decoder.decode_with_schemas enum enum (Bytes.of_string data)
+let union = Schema.Union [Schema.Null; Schema.Long None]
+let decode_union data () =
+  Decoder.decode_with_schemas union union (Bytes.of_string data)
+let decode_codec_union data () =
+  Codec.decode_from_string (Codec.union [Codec.long; Codec.long]) data
+
 let () =
   let open Alcotest in
   run "Malformed Input" [
@@ -39,5 +56,13 @@ let () =
       test_case "negative length, decoder" `Quick (check_fails negative_string_decoder);
       test_case "bytes length beyond input" `Quick (check_end_of_input huge_bytes);
       test_case "string length beyond input" `Quick (check_end_of_input huge_string);
+    ];
+    "indexes", [
+      test_case "enum index 2" `Quick (check_fails (decode_enum "\x04"));
+      test_case "enum index -1" `Quick (check_fails (decode_enum "\x01"));
+      test_case "union index 2" `Quick (check_fails (decode_union "\x04\x02"));
+      test_case "union index -1" `Quick (check_fails (decode_union "\x01\x02"));
+      test_case "codec union index 2" `Quick (check_fails (decode_codec_union "\x04\x02"));
+      test_case "codec union index -1" `Quick (check_fails (decode_codec_union "\x01\x02"));
     ];
   ]
